@@ -19,6 +19,14 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     var isLoading by mutableStateOf(false)
         private set
 
+    /** Recently logged-in usernames, newest first, for fast user switching on the login screen. */
+    var recentUsers by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    init {
+        recentUsers = container.sessionStore.recentUsers()
+    }
+
     fun register(username: String, password: String) {
         if (isLoading) return
         isLoading = true
@@ -29,6 +37,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     container.session.value = it
                     container.sessionStore.rememberedUsername = it.username
                     container.sessionStore.loggedInUserId = it.id
+                    addRecent(it.username)
                 }
                 .onFailure { error = it.message }
             isLoading = false
@@ -45,6 +54,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     container.session.value = it
                     container.sessionStore.rememberedUsername = it.username
                     container.sessionStore.loggedInUserId = it.id
+                    addRecent(it.username)
                 }
                 .onFailure { error = it.message }
             isLoading = false
@@ -63,10 +73,16 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess {
                     container.session.value = it
                     container.sessionStore.loggedInUserId = it.id
+                    addRecent(it.username)
                 }
                 .onFailure { error = it.message }
             isLoading = false
         }
+    }
+
+    private fun addRecent(username: String) {
+        container.sessionStore.addRecentUser(username)
+        recentUsers = container.sessionStore.recentUsers()
     }
 
     /** Clears the current session and the persistent auto-login, but keeps the remembered username for fingerprint login. */

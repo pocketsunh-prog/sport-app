@@ -11,6 +11,8 @@ import com.example.sportapp.data.model.RaceRecord
 import com.example.sportapp.data.model.RecordType
 import com.example.sportapp.location.LocationHelper
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 class HistoryViewModel(app: Application) : AndroidViewModel(app) {
@@ -30,10 +32,14 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     init {
+        // Follow the session so records follow the logged-in user when accounts are switched.
         viewModelScope.launch {
-            container.session.value?.id?.let { userId ->
-                container.raceRepository.observeByUser(userId).collect { records.value = it }
-            }
+            container.session
+                .flatMapLatest { user ->
+                    if (user == null) flowOf(emptyList())
+                    else container.raceRepository.observeByUser(user.id)
+                }
+                .collect { records.value = it }
         }
         currentLocation = locationHelper.lastKnownLocation()
     }

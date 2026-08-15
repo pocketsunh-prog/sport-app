@@ -146,6 +146,30 @@ fun AuthScreen(viewModel: AuthViewModel = viewModel()) {
             Text(if (isLogin) "Need an account? Register" else "Have an account? Login")
         }
 
+        if (viewModel.recentUsers.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "Recent accounts",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(4.dp))
+            viewModel.recentUsers.forEach { name ->
+                OutlinedButton(
+                    onClick = {
+                        username = name
+                        isLogin = true
+                        viewModel.clearError()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(name)
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+        }
+
         if (biometricAvailable && remembered != null) {
             Spacer(Modifier.height(16.dp))
             OutlinedButton(

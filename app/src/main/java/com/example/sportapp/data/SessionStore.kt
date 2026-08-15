@@ -24,8 +24,19 @@ class SessionStore(context: Context) {
             }.apply()
         }
 
+    /** Recently logged-in usernames, newest first (used by the login screen for fast user switching). */
+    fun recentUsers(): List<String> =
+        prefs.getString(KEY_RECENT, "")!!.split("\n").filter { it.isNotBlank() }
+
+    fun addRecentUser(username: String) {
+        val list = recentUsers().toMutableList().apply { remove(username) }
+        list.add(0, username)
+        prefs.edit().putString(KEY_RECENT, list.joinToString("\n")).apply()
+    }
+
     private companion object {
         const val KEY_USER_ID = "logged_in_user_id"
         const val KEY_USERNAME = "remembered_username"
+        const val KEY_RECENT = "recent_users"
     }
 }

@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.sportapp.SportApp
 import com.example.sportapp.data.model.User
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -33,17 +35,22 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     init {
-        user = container.session.value
-        fingerprintEnabled = container.sessionStore.rememberedUsername != null
+        // Follow the session so profile data follows the logged-in user when accounts are switched.
         viewModelScope.launch {
-            val userId = user?.id ?: return@launch
-            container.raceRepository.observeByUser(userId).collect { records ->
-                bestRecords = records
-                    .groupBy { it.distanceMeters }
-                    .mapValues { (_, list) -> list.minOf { it.timeMs } }
-                    .toSortedMap()
-                    .map { (distance, timeMs) -> distance to timeMs }
-            }
+            container.session
+                .flatMapLatest { user ->
+                    this@ProfileViewModel.user = user
+                    fingerprintEnabled = container.sessionStore.rememberedUsername != null
+                    if (user == null) flowOf(emptyList())
+                    else container.raceRepository.observeByUser(user.id)
+                }
+                .collect { records ->
+                    bestRecords = records
+                        .groupBy { it.distanceMeters }
+                        .mapValues { (_, list) -> list.minOf { it.timeMs } }
+                        .toSortedMap()
+                        .map { (distance, timeMs) -> distance to timeMs }
+                }
         }
     }
 
