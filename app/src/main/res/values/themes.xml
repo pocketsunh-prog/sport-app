@@ -1,0 +1,5 @@
+<resources>
+    <!-- Must be a Theme.AppCompat descendant: androidx.biometric's BiometricPrompt
+         crashes with IllegalStateException when the host theme is not AppCompat. -->
+    <style name="Theme.SportApp" parent="Theme.AppCompat.Light.NoActionBar" />
+</resources>

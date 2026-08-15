@@ -1,0 +1,117 @@
+# Sport App
+
+Android sports tracking app built with Jetpack Compose. Features include camera-based pose detection (ML Kit), data persistence (Room), and statistics charts (MPAndroidChart).
+
+## Prerequisites
+
+- JDK 17+
+- Android Studio (with Android SDK 34) or Android SDK command-line tools
+- Set `ANDROID_HOME` or keep `local.properties` with your SDK path, e.g. `sdk.dir=C\:\\Users\\<user>\\AppData\\Local\\Android\\Sdk`
+
+## Build
+
+### Debug APK
+
+```bash
+# Windows
+gradlew.bat assembleDebug
+
+# macOS / Linux
+./gradlew assembleDebug
+```
+
+Output: `app/build/outputs/apk/debug/app-debug.apk`
+
+The debug APK is signed automatically with the debug keystore
+(`~/.android/debug.keystore`), so it can be installed directly.
+
+### Release APK (unsigned)
+
+```bash
+gradlew assembleRelease
+./gradlew.bat assembleRelease
+```
+
+Output: `app/build/outputs/apk/release/app-release-unsigned.apk`
+
+This APK is **not installable** until it is signed (see below).
+
+## Sign the Release APK
+
+### 1. Generate a keystore (once)
+
+```bash
+keytool -genkey -v -keystore sport-app-release.keystore \
+  -alias sport-app -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Keep the keystore and its password safe — you need them for every future
+update, and losing them means you cannot update the app on the Play Store.
+
+### 2. Configure Gradle signing
+
+Add a signing config to `app/build.gradle.kts`:
+
+```kotlin
+import java.util.Properties
+import java.io.FileInputStream
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    signingConfigs {
+        create("release") {
+            storeFile = file(keystoreProperties["storeFile"] as String? ?: "")
+            storePassword = keystoreProperties["storePassword"] as String? ?: ""
+            keyAlias = keystoreProperties["keyAlias"] as String? ?: ""
+            keyPassword = keystoreProperties["keyPassword"] as String? ?: ""
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+```
+
+Create `keystore.properties` in the project root (do **not** commit it to
+version control — add it to `.gitignore`):
+
+```properties
+storeFile=../sport-app-release.keystore
+storePassword=your-store-password
+keyAlias=sport-app
+keyPassword=your-key-password
+```
+
+### 3. Build the signed APK
+
+```bash
+./gradlew.bat assembleRelease
+```
+
+Output: `app/build/outputs/apk/release/app-release.apk`
+
+```bash
+adb install app/build/outputs/apk/release/app-release.apk
+
+### Alternative: sign manually with apksigner
+
+If you prefer not to touch the Gradle build, sign the unsigned APK directly:
+
+```bash
+apksigner sign --ks sport-app-release.keystore \
+  --ks-key-alias sport-app \
+  --out app-release-signed.apk \
+  app/build/outputs/apk/release/app-release-unsigned.apk
+
+# verify
+apksigner verify --print-certs app-release-signed.apk
+```
+
+`apksigner` is located in `$ANDROID_HOME/build-tools/<version>/apksigner(.bat)`.
