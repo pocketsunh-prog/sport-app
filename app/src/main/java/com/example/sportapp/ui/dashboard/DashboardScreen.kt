@@ -18,10 +18,12 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sportapp.data.model.User
+import com.example.sportapp.ui.dashboard.DashboardViewModel.WeatherUiState
 
 @Composable
 fun DashboardScreen(
@@ -77,6 +80,10 @@ fun DashboardScreen(
                 )
             }
         }
+        Spacer(Modifier.height(12.dp))
+
+        // Hong Kong weather card (tap to refresh).
+        WeatherCard(state = viewModel.weather, onRefresh = viewModel::refreshWeather)
         Spacer(Modifier.height(24.dp))
 
         // Primary action: go to race record.
@@ -148,4 +155,69 @@ private fun formatMs(ms: Long): String {
     val seconds = (total % 60_000L) / 1_000L
     val millis = total % 1_000L
     return "%02d.%02d.%03d".format(minutes, seconds, millis)
+}
+
+@Composable
+private fun WeatherCard(state: WeatherUiState, onRefresh: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            when (state) {
+                WeatherUiState.Loading -> {
+                    CircularProgressIndicator(modifier = Modifier.padding(end = 12.dp).height(24.dp))
+                    Text("Loading Hong Kong weather…")
+                }
+
+                is WeatherUiState.Success -> {
+                    Text(
+                        text = if (state.weather.isRaining) "🌧" else "☀️",
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.padding(end = 12.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${state.weather.temperature}°C  ${if (state.weather.isRaining) "Raining" else "No rain"}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Humidity ${state.weather.humidity}% · Rainfall ${state.weather.rainfallMm} mm · ${state.weather.updateTime}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                WeatherUiState.NotInHongKong -> {
+                    Text(
+                        text = "You are not in the Hong Kong area — weather unavailable.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                WeatherUiState.NoLocation -> {
+                    Text(
+                        text = "Location unavailable — grant location permission to check Hong Kong weather.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                is WeatherUiState.Error -> {
+                    Text(
+                        text = "Weather unavailable: ${state.message}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            TextButton(onClick = onRefresh) { Text("Refresh") }
+        }
+    }
 }

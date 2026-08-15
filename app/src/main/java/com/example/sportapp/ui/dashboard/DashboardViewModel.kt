@@ -9,6 +9,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sportapp.SportApp
 import com.example.sportapp.data.model.RaceRecord
+import com.example.sportapp.data.weather.HongKongWeatherApi
+import com.example.sportapp.data.weather.WeatherInfo
+import com.example.sportapp.location.LocationHelper
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -16,13 +19,26 @@ import kotlinx.coroutines.launch
 /** Summary of the logged-in user's records for the dashboard. */
 class DashboardViewModel(app: Application) : AndroidViewModel(app) {
 
+    sealed interface WeatherUiState {
+        data object Loading : WeatherUiState
+        data class Success(val weather: WeatherInfo) : WeatherUiState
+        data object NotInHongKong : WeatherUiState
+        data object NoLocation : WeatherUiState
+        data class Error(val message: String) : WeatherUiState
+    }
+
     private val container = (app as SportApp).container
+    private val locationHelper = LocationHelper(app)
+    private val weatherApi = HongKongWeatherApi()
 
     var recordCount by mutableIntStateOf(0)
         private set
     var totalDistance by mutableIntStateOf(0)
         private set
     var bestRecord by mutableStateOf<RaceRecord?>(null)
+        private set
+
+    var weather by mutableStateOf<WeatherUiState>(WeatherUiState.Loading)
         private set
 
     init {
@@ -38,6 +54,43 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                     totalDistance = records.sumOf { it.distanceMeters }
                     bestRecord = records.minByOrNull { it.timeMs }
                 }
+        }
+        refreshWeather()
+    }
+
+    /** Refreshes the weather card: locate the user, check Hong Kong coverage, then fetch HKO data. */
+    fun refreshWeather() {
+        weather = WeatherUiState.Loading
+        viewModelScope.launch {
+            val location = locationHelper.lastKnownLocation()
+            if (location == null) {
+                weather = WeatherUiState.NoLocation
+                return@launch
+            }
+            if (distanceMeters(location.first, location.second, HK_LAT, HK_LON) > HK_RADIUS_METERS) {
+                weather = WeatherUiState.NotInHongKong
+                return@launch
+            }
+            weatherApi.fetchCurrentWeather()
+                .onSuccess { weather = WeatherUiState.Success(it) }
+                .onFailure { weather = WeatherUiState.Error(it.message ?: "Weather unavailable") }
+        }
+    }
+
+    companion object {
+        private const val HK_LAT = 22.3193
+        private const val HK_LON = 114.1694
+        private const val HK_RADIUS_METERS = 50_000.0
+
+        /** Haversine distance in meters. */
+        fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+            val r = 6371000.0
+            val dLat = Math.toRadians(lat2 - lat1)
+            val dLon = Math.toRadians(lon2 - lon1)
+            val a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2)
+            return 2 * r * Math.asin(Math.sqrt(a))
         }
     }
 }
