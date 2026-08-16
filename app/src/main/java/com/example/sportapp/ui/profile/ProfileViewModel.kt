@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sportapp.SportApp
 import com.example.sportapp.data.model.User
+import com.example.sportapp.location.LocationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -19,6 +20,7 @@ import java.io.File
 class ProfileViewModel(app: Application) : AndroidViewModel(app) {
 
     private val container = (app as SportApp).container
+    private val locationHelper = LocationHelper(app)
 
     var user by mutableStateOf<User?>(null)
         private set
@@ -91,6 +93,44 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateGender(gender: String) {
         viewModelScope.launch { updateProfile(gender = gender) }
+    }
+
+    /** Saves the current GPS fix as the default location (fallback when GPS is later unavailable). */
+    fun saveLocationFromGps() {
+        val current = user ?: return
+        viewModelScope.launch {
+            val location = locationHelper.lastKnownLocation()
+                ?: run {
+                    error = "No GPS fix available right now"
+                    return@launch
+                }
+            updateLocation(location.first, location.second)
+        }
+    }
+
+    /** Saves a manually entered coordinate as the default location. */
+    fun saveLocationManual(latitudeText: String, longitudeText: String) {
+        val lat = latitudeText.trim().toDoubleOrNull()
+        val lng = longitudeText.trim().toDoubleOrNull()
+        if (lat == null || lng == null || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
+            error = "Enter valid coordinates: latitude -90..90, longitude -180..180"
+            return
+        }
+        viewModelScope.launch { updateLocation(lat, lng) }
+    }
+
+    fun clearLocation() {
+        viewModelScope.launch { updateLocation(null, null) }
+    }
+
+    private suspend fun updateLocation(latitude: Double?, longitude: Double?) {
+        val current = user ?: return
+        container.authRepository.updateDefaultLocation(current.id, latitude, longitude)
+            .onSuccess { updated ->
+                container.session.value = updated
+                user = updated
+            }
+            .onFailure { error = it.message }
     }
 
     private suspend fun updateProfile(photoPath: String? = null, dob: String? = null, gender: String? = null) {

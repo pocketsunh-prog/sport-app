@@ -56,6 +56,12 @@ class AuthRepository(private val dao: UserDao) {
         return getUser(userId)
     }
 
+    /** Saves a fallback location (used when GPS is unavailable) and returns the fresh user. */
+    suspend fun updateDefaultLocation(userId: Long, latitude: Double?, longitude: Double?): Result<User> {
+        dao.updateLocation(userId, latitude, longitude)
+        return getUser(userId)
+    }
+
     private fun randomSalt(): String {
         val bytes = ByteArray(16)
         SecureRandom().nextBytes(bytes)

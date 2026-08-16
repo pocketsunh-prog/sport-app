@@ -17,4 +17,7 @@ interface UserDao {
 
     @Query("UPDATE users SET photoPath = :photoPath, dob = :dob, gender = :gender WHERE id = :id")
     suspend fun updateProfile(id: Long, photoPath: String?, dob: String?, gender: String?)
+
+    @Query("UPDATE users SET defaultLatitude = :latitude, defaultLongitude = :longitude WHERE id = :id")
+    suspend fun updateLocation(id: Long, latitude: Double?, longitude: Double?)
 }

@@ -14,13 +14,17 @@ data class UserEntity(
     val createdAt: Long,
     val photoPath: String? = null,
     val dob: String? = null,
-    val gender: String? = null
+    val gender: String? = null,
+    val defaultLatitude: Double? = null,
+    val defaultLongitude: Double? = null
 ) {
     fun toDomain() = User(
         id = id,
         username = username,
         photoPath = photoPath,
         dob = dob,
-        gender = gender
+        gender = gender,
+        defaultLatitude = defaultLatitude,
+        defaultLongitude = defaultLongitude
     )
 }

@@ -58,11 +58,17 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         refreshWeather()
     }
 
-    /** Refreshes the weather card: locate the user, check Hong Kong coverage, then fetch HKO data. */
+    /** Refreshes the weather card: locate the user (GPS, falling back to the profile location), check Hong Kong coverage, then fetch HKO data. */
     fun refreshWeather() {
         weather = WeatherUiState.Loading
         viewModelScope.launch {
+            // GPS first; fall back to the user's saved profile location when there is no GPS fix.
             val location = locationHelper.lastKnownLocation()
+                ?: container.session.value?.let { user ->
+                    val lat = user.defaultLatitude
+                    val lng = user.defaultLongitude
+                    if (lat != null && lng != null) lat to lng else null
+                }
             if (location == null) {
                 weather = WeatherUiState.NoLocation
                 return@launch

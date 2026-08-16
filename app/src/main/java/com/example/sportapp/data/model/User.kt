@@ -5,5 +5,7 @@ data class User(
     val username: String,
     val photoPath: String? = null,
     val dob: String? = null,
-    val gender: String? = null
+    val gender: String? = null,
+    val defaultLatitude: Double? = null,
+    val defaultLongitude: Double? = null
 )

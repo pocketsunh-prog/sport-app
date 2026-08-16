@@ -37,6 +37,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -221,6 +223,50 @@ fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
                         if (checked) enableFingerprint() else viewModel.disableFingerprint()
                     }
                 )
+            }
+        }
+        ProfileRow(label = "Default location (used when GPS is unavailable)") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = user.defaultLatitude?.let { "%.4f, %.4f".format(it, user.defaultLongitude ?: 0.0) } ?: "Not set",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { viewModel.saveLocationFromGps() },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Use current location") }
+                    OutlinedButton(
+                        onClick = { viewModel.clearLocation() },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Clear") }
+                }
+                Spacer(Modifier.height(8.dp))
+                var latText by remember { mutableStateOf("") }
+                var lngText by remember { mutableStateOf("") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = latText,
+                        onValueChange = { latText = it },
+                        label = { Text("Latitude") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = lngText,
+                        onValueChange = { lngText = it },
+                        label = { Text("Longitude") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = { viewModel.saveLocationManual(latText, lngText) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Save manual location") }
             }
         }
 
