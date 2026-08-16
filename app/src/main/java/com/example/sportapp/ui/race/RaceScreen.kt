@@ -2,7 +2,6 @@ package com.example.sportapp.ui.race
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,6 +53,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sportapp.data.model.RaceRecord
 import com.example.sportapp.ui.race.RaceViewModel.RaceMode
+import com.example.sportapp.util.BitmapUtils
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -292,7 +292,7 @@ private fun DistanceButton(
 @Composable
 private fun RecordHeader(record: RaceRecord, format: (Long) -> String) {
     val bitmap = remember(record.photoPath) {
-        record.photoPath?.let { BitmapFactory.decodeFile(it) }
+        record.photoPath?.let { BitmapUtils.decodeWithOrientation(it) }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (bitmap != null) {

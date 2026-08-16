@@ -3,7 +3,6 @@ package com.example.sportapp.ui.profile
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.sportapp.util.BitmapUtils
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -143,7 +143,7 @@ fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
     ) {
         // Avatar + username.
         val avatarBitmap = remember(user.photoPath) {
-            user.photoPath?.let { BitmapFactory.decodeFile(it) }
+            user.photoPath?.let { BitmapUtils.decodeWithOrientation(it) }
         }
         Box(
             modifier = Modifier

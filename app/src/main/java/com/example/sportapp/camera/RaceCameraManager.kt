@@ -1,6 +1,8 @@
 package com.example.sportapp.camera
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.view.Surface
 import android.view.WindowManager
 import androidx.camera.core.Camera
@@ -12,6 +14,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.lifecycle.LifecycleOwner
 import com.example.sportapp.processing.PoseDetector
+import com.example.sportapp.util.BitmapUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,7 +89,11 @@ class RaceCameraManager(private val context: Context) {
                 executor,
                 object : ImageCapture.OnImageSavedCallback {
                     override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                        cont.resume(Result.success(file.absolutePath))
+                        // Runs on the capture executor: overlay the finish line, then hand back the path.
+                        val result = runCatching { drawFinishLine(file) }
+                            .map { file.absolutePath }
+                            .onFailure { file.delete() }
+                        cont.resume(result)
                     }
 
                     override fun onError(exception: ImageCaptureException) {
@@ -95,6 +102,30 @@ class RaceCameraManager(private val context: Context) {
                 }
             )
         }
+    }
+
+    /**
+     * Applies the EXIF orientation first so the photo is upright, then draws a vertical
+     * yellow finish line down the horizontal centre. The re-encoded JPEG carries no EXIF
+     * tag, so every display path shows it upright with the line aligned vertically.
+     */
+    private fun drawFinishLine(file: File) {
+        val upright = BitmapUtils.decodeWithOrientation(file.absolutePath)
+            ?: throw IllegalStateException("Cannot decode captured photo")
+
+        val canvas = Canvas(upright)
+        val paint = Paint().apply {
+            color = android.graphics.Color.argb(204, 255, 235, 59) // semi-transparent yellow
+            strokeWidth = (upright.width * 0.01f).coerceAtLeast(6f)
+            style = Paint.Style.STROKE
+        }
+        val centerX = upright.width / 2f
+        canvas.drawLine(centerX, 0f, centerX, upright.height.toFloat(), paint)
+
+        file.outputStream().use { out ->
+            upright.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
+        }
+        upright.recycle()
     }
 
     fun setZoom(ratio: Float) {

@@ -1,6 +1,5 @@
 package com.example.sportapp.ui.history
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +54,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sportapp.data.model.RaceRecord
 import com.example.sportapp.data.model.RecordType
 import com.example.sportapp.ui.history.HistoryViewModel.Filter
+import com.example.sportapp.util.BitmapUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -169,7 +169,7 @@ fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
 
     photoToView?.let { record ->
         val bitmap = remember(record.photoPath) {
-            record.photoPath?.let { BitmapFactory.decodeFile(it) }?.asImageBitmap()
+            record.photoPath?.let { BitmapUtils.decodeWithOrientation(it) }?.asImageBitmap()
         }
         if (bitmap != null) {
             PhotoZoomDialog(bitmap = bitmap, onDismiss = { photoToView = null })
@@ -235,7 +235,7 @@ private fun HistoryItem(
     onPhotoClick: () -> Unit
 ) {
     val bitmap = remember(record.photoPath) {
-        record.photoPath?.let { BitmapFactory.decodeFile(it) }
+        record.photoPath?.let { BitmapUtils.decodeWithOrientation(it) }
     }
     val dateText = remember(record.timestamp) { formatDate(record.timestamp) }
     val nearby = viewModel.isNearby(record)

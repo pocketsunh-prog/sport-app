@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sportapp.data.model.User
 import com.example.sportapp.ui.dashboard.DashboardViewModel.WeatherUiState
-
 @Composable
 fun DashboardScreen(
     user: User,
