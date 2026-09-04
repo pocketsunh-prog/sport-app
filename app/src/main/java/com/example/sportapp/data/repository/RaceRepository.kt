@@ -14,6 +14,7 @@ class RaceRepository(private val dao: RaceRecordDao) {
         userId: Long,
         distanceMeters: Int,
         timeMs: Long,
+        timestamp: Long = System.currentTimeMillis(),
         photoPath: String? = null,
         latitude: Double? = null,
         longitude: Double? = null,
@@ -24,7 +25,7 @@ class RaceRepository(private val dao: RaceRecordDao) {
                 userId = userId,
                 distanceMeters = distanceMeters,
                 timeMs = timeMs,
-                timestamp = System.currentTimeMillis(),
+                timestamp = timestamp,
                 photoPath = photoPath,
                 latitude = latitude,
                 longitude = longitude,
@@ -34,6 +35,10 @@ class RaceRepository(private val dao: RaceRecordDao) {
 
     fun observeByUser(userId: Long): Flow<List<RaceRecord>> =
         dao.observeByUser(userId).map { list -> list.map { it.toDomain() } }
+
+    /** One-shot fetch of all records for a user (used for export). */
+    suspend fun getByUser(userId: Long): List<RaceRecord> =
+        dao.getByUser(userId).map { it.toDomain() }
 
     /** Deletes the record and its photo file (best effort). */
     suspend fun delete(record: RaceRecord) {

@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Timer
@@ -35,6 +36,7 @@ import com.example.sportapp.ui.auth.AuthScreen
 import com.example.sportapp.ui.charts.ChartScreen
 import com.example.sportapp.ui.dashboard.DashboardScreen
 import com.example.sportapp.ui.history.HistoryScreen
+import com.example.sportapp.ui.manual.ManualEntryScreen
 import com.example.sportapp.ui.profile.ProfileScreen
 import com.example.sportapp.ui.race.RaceScreen
 
@@ -101,18 +103,24 @@ private fun MainScreen(user: User, container: AppContainer) {
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
-                    icon = { Icon(Icons.Default.Insights, contentDescription = "Analysis") },
-                    label = { Text("Analysis") }
+                    icon = { Icon(Icons.Default.Edit, contentDescription = "Manual Entry") },
+                    label = { Text("Manual") }
                 )
                 NavigationBarItem(
                     selected = tab == 3,
                     onClick = { tab = 3 },
-                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "History") },
-                    label = { Text("History") }
+                    icon = { Icon(Icons.Default.Insights, contentDescription = "Analysis") },
+                    label = { Text("Analysis") }
                 )
                 NavigationBarItem(
                     selected = tab == 4,
                     onClick = { tab = 4 },
+                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "History") },
+                    label = { Text("History") }
+                )
+                NavigationBarItem(
+                    selected = tab == 5,
+                    onClick = { tab = 5 },
                     icon = { Icon(Icons.Default.Person, contentDescription = "Profile") },
                     label = { Text("Profile") }
                 )
@@ -124,13 +132,14 @@ private fun MainScreen(user: User, container: AppContainer) {
                 0 -> DashboardScreen(
                     user = user,
                     onRaceRecord = { tab = 1 },
-                    onAnalysis = { tab = 2 },
-                    onHistory = { tab = 3 },
-                    onProfile = { tab = 4 }
+                    onAnalysis = { tab = 3 },
+                    onHistory = { tab = 4 },
+                    onProfile = { tab = 5 }
                 )
                 1 -> RaceScreen()
-                2 -> ChartScreen()
-                3 -> HistoryScreen()
+                2 -> ManualEntryScreen()
+                3 -> ChartScreen()
+                4 -> HistoryScreen()
                 else -> ProfileScreen()
             }
         }

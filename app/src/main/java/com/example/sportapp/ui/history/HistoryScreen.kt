@@ -1,5 +1,7 @@
 package com.example.sportapp.ui.history
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -61,11 +64,19 @@ import java.util.Locale
 
 @Composable
 fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
+    val context = LocalContext.current
     val records = viewModel.records.collectAsState().value
     val filtered = viewModel.filteredRecords()
     var recordToDelete by remember { mutableStateOf<RaceRecord?>(null) }
     var photoToView by remember { mutableStateOf<RaceRecord?>(null) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
+
+    // Directory picker for Excel export.
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) viewModel.exportToExcel(context, uri)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Filter bar.
@@ -82,6 +93,9 @@ fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
             }
             if (records.isNotEmpty()) {
                 Spacer(Modifier.weight(1f))
+                TextButton(onClick = { exportLauncher.launch(null) }) {
+                    Text("Export Excel", color = MaterialTheme.colorScheme.primary)
+                }
                 TextButton(onClick = { confirmDeleteAll = true }) {
                     Text("Delete all", color = MaterialTheme.colorScheme.error)
                 }
@@ -164,6 +178,15 @@ fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
             title = { Text("Error") },
             text = { Text(msg) },
             confirmButton = { TextButton(onClick = { viewModel.clearError() }) { Text("OK") } }
+        )
+    }
+
+    viewModel.exportResult?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { viewModel.clearExportResult() },
+            title = { Text("Export") },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { viewModel.clearExportResult() }) { Text("OK") } }
         )
     }
 

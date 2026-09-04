@@ -89,6 +89,20 @@ keyAlias=sport-app
 keyPassword=your-key-password
 ```
 
+### Set `JAVA_HOME` to your JDK 17 install:
+   - **Windows (PowerShell):**
+     ```powershell
+     $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-17.0.19.10-hotspot"
+     ```
+   - **Windows (cmd):**
+     ```bat
+     set JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.19.10-hotspot
+     ```
+   - **macOS / Linux:**
+     ```bash
+     export JAVA_HOME=$(/usr/libexec/java_home -v 17)
+     ```
+
 ### 3. Build the signed APK
 
 ```bash
@@ -115,3 +129,4 @@ apksigner verify --print-certs app-release-signed.apk
 ```
 
 `apksigner` is located in `$ANDROID_HOME/build-tools/<version>/apksigner(.bat)`.
+
