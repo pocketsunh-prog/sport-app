@@ -13,6 +13,7 @@ import com.example.sportapp.SportApp
 import com.example.sportapp.data.model.RaceRecord
 import com.example.sportapp.data.model.RecordType
 import com.example.sportapp.location.LocationHelper
+import com.example.sportapp.util.TimeFormat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -167,11 +168,7 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun formatTime(ms: Long): String {
-        val total = ms.coerceAtLeast(0L)
-        val minutes = total / 60_000L
-        val seconds = (total % 60_000L) / 1_000L
-        val millis = total % 1_000L
-        return "%02d:%02d.%03d".format(minutes, seconds, millis)
+        return TimeFormat.format(ms)
     }
 
     companion object {

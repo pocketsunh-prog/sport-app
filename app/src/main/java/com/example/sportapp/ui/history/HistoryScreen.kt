@@ -58,6 +58,7 @@ import com.example.sportapp.data.model.RaceRecord
 import com.example.sportapp.data.model.RecordType
 import com.example.sportapp.ui.history.HistoryViewModel.Filter
 import com.example.sportapp.util.BitmapUtils
+import com.example.sportapp.util.TimeFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -283,7 +284,7 @@ private fun HistoryItem(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${record.distanceMeters} m in ${formatMs(record.timeMs)}",
+                    text = "${record.distanceMeters} m in ${TimeFormat.format(record.timeMs)}",
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -322,11 +323,3 @@ private fun HistoryItem(
 
 private fun formatDate(timestamp: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))
-
-private fun formatMs(ms: Long): String {
-    val total = ms.coerceAtLeast(0L)
-    val minutes = total / 60_000L
-    val seconds = (total % 60_000L) / 1_000L
-    val millis = total % 1_000L
-    return "%02d.%02d.%03d".format(minutes, seconds, millis)
-}

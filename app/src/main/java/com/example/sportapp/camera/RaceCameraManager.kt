@@ -15,6 +15,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.lifecycle.LifecycleOwner
 import com.example.sportapp.processing.PoseDetector
 import com.example.sportapp.util.BitmapUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,23 +29,31 @@ import kotlin.coroutines.resume
 class RaceCameraManager(private val context: Context) {
 
     private val poseDetector = PoseDetector()
-    private val analyzer = RaceFinishAnalyzer(poseDetector) { _torsoX.value = it }
+    private val analyzer = RaceFinishAnalyzer(poseDetector) { frame ->
+        if (analysisActive) _pose.value = frame
+    }
 
-    private val _torsoX = MutableStateFlow<PoseDetector.TorsoResult?>(null)
-    val torsoX: StateFlow<PoseDetector.TorsoResult?> = _torsoX.asStateFlow()
+    private val _pose = MutableStateFlow<PoseFrame?>(null)
+    val pose: StateFlow<PoseFrame?> = _pose.asStateFlow()
 
+    @Volatile
+    private var analysisActive = false
     private var camera: Camera? = null
     private var cameraProvider: ProcessCameraProvider? = null
     private var preview: Preview? = null
     private var analysis: ImageAnalysis? = null
     private var imageCapture: ImageCapture? = null
     private var executor = Executors.newSingleThreadExecutor()
+    /** Separate thread so photo post-processing never stalls pose analysis. */
+    private var captureExecutor = Executors.newSingleThreadExecutor()
 
     suspend fun start(lifecycleOwner: LifecycleOwner, surfaceProvider: Preview.SurfaceProvider): Result<Unit> {
         return try {
             val provider = ProcessCameraProvider.getInstance(context).await()
             cameraProvider = provider
             if (executor.isShutdown) executor = Executors.newSingleThreadExecutor()
+            if (captureExecutor.isShutdown) captureExecutor = Executors.newSingleThreadExecutor()
+            _pose.value = null
 
             val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
                 .defaultDisplay.rotation
@@ -53,6 +62,7 @@ class RaceCameraManager(private val context: Context) {
                 .also { it.setSurfaceProvider(surfaceProvider) }
 
             analysis = ImageAnalysis.Builder()
+                .setTargetRotation(rotation)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
                 .build()
@@ -63,6 +73,7 @@ class RaceCameraManager(private val context: Context) {
                 .build()
 
             provider.unbindAll()
+            analysisActive = true
             camera = provider.bindToLifecycle(
                 lifecycleOwner,
                 CameraSelector.DEFAULT_BACK_CAMERA,
@@ -71,7 +82,10 @@ class RaceCameraManager(private val context: Context) {
                 imageCapture!!
             )
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            analysisActive = false
             Result.failure(e)
         }
     }
@@ -84,23 +98,27 @@ class RaceCameraManager(private val context: Context) {
         val file = File(dir, "race_${System.currentTimeMillis()}.jpg")
         val options = ImageCapture.OutputFileOptions.Builder(file).build()
         return suspendCancellableCoroutine { cont ->
-            capture.takePicture(
-                options,
-                executor,
-                object : ImageCapture.OnImageSavedCallback {
-                    override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                        // Runs on the capture executor: overlay the finish line, then hand back the path.
-                        val result = runCatching { drawFinishLine(file) }
-                            .map { file.absolutePath }
-                            .onFailure { file.delete() }
-                        cont.resume(result)
-                    }
+            runCatching {
+                capture.takePicture(
+                    options,
+                    captureExecutor,
+                    object : ImageCapture.OnImageSavedCallback {
+                        override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                            // Runs on the capture executor: overlay the finish line, then hand back the path.
+                            val result = runCatching { drawFinishLine(file) }
+                                .map { file.absolutePath }
+                                .onFailure { file.delete() }
+                            if (cont.isActive) cont.resume(result)
+                        }
 
-                    override fun onError(exception: ImageCaptureException) {
-                        cont.resume(Result.failure(exception))
+                        override fun onError(exception: ImageCaptureException) {
+                            if (cont.isActive) cont.resume(Result.failure(exception))
+                        }
                     }
-                }
-            )
+                )
+            }.onFailure { error ->
+                if (cont.isActive) cont.resume(Result.failure(error))
+            }
         }
     }
 
@@ -135,8 +153,23 @@ class RaceCameraManager(private val context: Context) {
 
     fun maxZoom(): Float = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
 
+    /** Unbinds the camera but keeps the pose detector reusable for a later [start]. */
     fun stop() {
-        cameraProvider?.unbindAll()
-        executor.shutdown()
+        analysisActive = false
+        runCatching { cameraProvider?.unbindAll() }
+        runCatching { analysis?.clearAnalyzer() }
+        camera = null
+        analysis = null
+        preview = null
+        imageCapture = null
+        _pose.value = null
+        if (!executor.isShutdown) executor.shutdown()
+        if (!captureExecutor.isShutdown) captureExecutor.shutdown()
+    }
+
+    /** Permanently releases camera resources (called when the view model is cleared). */
+    fun release() {
+        stop()
+        poseDetector.close()
     }
 }

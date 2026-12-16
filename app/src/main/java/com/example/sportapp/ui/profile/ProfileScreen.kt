@@ -61,6 +61,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sportapp.util.BitmapUtils
+import com.example.sportapp.util.TimeFormat
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -301,7 +302,7 @@ fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = formatMs(timeMs),
+                        text = TimeFormat.format(timeMs),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -353,12 +354,4 @@ private fun ProfileRow(label: String, content: @Composable () -> Unit) {
         Spacer(Modifier.height(4.dp))
         content()
     }
-}
-
-private fun formatMs(ms: Long): String {
-    val total = ms.coerceAtLeast(0L)
-    val minutes = total / 60_000L
-    val seconds = (total % 60_000L) / 1_000L
-    val millis = total % 1_000L
-    return "%02d.%02d.%03d".format(minutes, seconds, millis)
 }

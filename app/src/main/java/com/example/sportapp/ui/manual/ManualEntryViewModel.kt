@@ -39,22 +39,22 @@ class ManualEntryViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun updateDistance(value: String) {
-        distanceText = value
+        distanceText = digitsOnly(value, maxLength = 5)
         saveSuccess = false
     }
 
     fun updateMinutes(value: String) {
-        minutesText = value
+        minutesText = digitsOnly(value, maxLength = 3)
         saveSuccess = false
     }
 
     fun updateSeconds(value: String) {
-        secondsText = value
+        secondsText = digitsOnly(value, maxLength = 2)
         saveSuccess = false
     }
 
     fun updateMillis(value: String) {
-        millisText = value
+        millisText = digitsOnly(value, maxLength = 3)
         saveSuccess = false
     }
 
@@ -72,6 +72,10 @@ class ManualEntryViewModel(app: Application) : AndroidViewModel(app) {
         val minutes = minutesText.trim().toLongOrNull() ?: 0L
         val seconds = secondsText.trim().toLongOrNull() ?: 0L
         val millis = millisText.trim().toLongOrNull() ?: 0L
+        if (seconds !in 0..59 || millis !in 0..999) {
+            error = "Seconds must be 0–59 and milliseconds must be 0–999."
+            return
+        }
         val timeMs = minutes * 60_000L + seconds * 1_000L + millis
         if (timeMs <= 0) {
             error = "Enter a valid time."
@@ -94,9 +98,9 @@ class ManualEntryViewModel(app: Application) : AndroidViewModel(app) {
                     recordType = RecordType.MANUAL
                 )
             }.onSuccess {
+                reset()
                 saveSuccess = true
                 error = null
-                reset()
             }.onFailure {
                 error = it.message ?: "Failed to save record."
             }
@@ -115,4 +119,7 @@ class ManualEntryViewModel(app: Application) : AndroidViewModel(app) {
     fun clearError() {
         error = null
     }
+
+    private fun digitsOnly(value: String, maxLength: Int): String =
+        value.filter { it.isDigit() }.take(maxLength)
 }

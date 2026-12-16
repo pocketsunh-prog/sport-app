@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sportapp.data.model.User
 import com.example.sportapp.ui.dashboard.DashboardViewModel.WeatherUiState
+import com.example.sportapp.util.TimeFormat
 @Composable
 fun DashboardScreen(
     user: User,
@@ -75,7 +76,7 @@ fun DashboardScreen(
                 StatItem("Total", "${viewModel.totalDistance} m")
                 StatItem(
                     "Best",
-                    viewModel.bestRecord?.let { "${it.distanceMeters} m / ${formatMs(it.timeMs)}" } ?: "—"
+                    viewModel.bestRecord?.let { "${it.distanceMeters} m / ${TimeFormat.format(it.timeMs)}" } ?: "—"
                 )
             }
         }
@@ -146,14 +147,6 @@ private fun QuickNavButton(
             Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }
-}
-
-private fun formatMs(ms: Long): String {
-    val total = ms.coerceAtLeast(0L)
-    val minutes = total / 60_000L
-    val seconds = (total % 60_000L) / 1_000L
-    val millis = total % 1_000L
-    return "%02d.%02d.%03d".format(minutes, seconds, millis)
 }
 
 @Composable

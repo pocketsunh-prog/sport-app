@@ -2,6 +2,24 @@
 
 Android sports tracking app built with Jetpack Compose. Features include camera-based pose detection (ML Kit), data persistence (Room), and statistics charts (MPAndroidChart).
 
+## Race timing
+
+The Race tab uses the back camera and ML Kit's accurate pose detector to time a runner across a
+vertical finish line in the centre of the preview.
+
+- **Auto mode** saves a split when the runner's torso crosses the line in the same direction as
+  the first finish of the session. Walking back to the start is ignored, and stopping the session
+  does not create a near-zero record for the unfinished lap.
+- **Manual mode** saves only when you press **Save & next** or **Stop**.
+- Crossing times use the camera frame timestamp (not the slower pose-inference callback time) and
+  are interpolated between the frames around the line, instead of being rounded to the frame rate.
+- Landmark positions are normalised by the rotated (upright) frame size, low-confidence landmarks
+  and jitter around the line are filtered out, and each crossing needs consecutive frames before
+  it is accepted.
+- The mode and distance are locked while a session is running so every split uses the same setup.
+
+Run the unit tests for the detection logic with `gradlew.bat :app:testDebugUnitTest`.
+
 ## Prerequisites
 
 - JDK 17+
@@ -129,4 +147,3 @@ apksigner verify --print-certs app-release-signed.apk
 ```
 
 `apksigner` is located in `$ANDROID_HOME/build-tools/<version>/apksigner(.bat)`.
-

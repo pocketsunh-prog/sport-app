@@ -15,13 +15,20 @@ import com.example.sportapp.camera.RaceCameraManager
 import com.example.sportapp.data.model.RaceRecord
 import com.example.sportapp.data.model.RecordType
 import com.example.sportapp.location.LocationHelper
+import com.example.sportapp.processing.FinishLineCrossDetector
+import com.example.sportapp.util.TimeFormat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * Session-based race timer: one Start begins a session that can hold multiple
- * segments. A segment is saved either automatically when the pose crosses the
- * finish line (AUTO) or manually via Next record / Stop all (MANUAL). Each
- * segment is persisted with a photo and the current location.
+ * Session-based race timer: one Start begins a session that can hold multiple segments.
+ *
+ * AUTO mode saves a split whenever the detected runner crosses the finish line in the same
+ * direction as the first finish of the session (walking back to the start line is ignored).
+ * MANUAL mode saves only when the user presses a button. Each saved segment is persisted with
+ * a finish photo and the current location.
  */
 class RaceViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -30,6 +37,15 @@ class RaceViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as SportApp).container
     val cameraManager = RaceCameraManager(app)
     private val locationHelper = LocationHelper(app)
+
+    private val crossingDetector = FinishLineCrossDetector(
+        lineX = FINISH_LINE_X,
+        hysteresis = HYSTERESIS,
+        minConfidence = MIN_POSE_CONFIDENCE,
+        maxGapNs = MAX_FRAME_GAP_NS,
+        confirmFrames = CONFIRM_FRAMES,
+        cooldownNs = CROSSING_COOLDOWN_NS
+    )
 
     /** Whole session running (one or more segments). */
     var isSessionRunning by mutableStateOf(false)
@@ -47,6 +63,7 @@ class RaceViewModel(app: Application) : AndroidViewModel(app) {
     var finalMs by mutableStateOf<Long?>(null)
         private set
     var distance by mutableIntStateOf(100)
+        private set
     var lastRecord by mutableStateOf<RaceRecord?>(null)
         private set
 
@@ -60,111 +77,173 @@ class RaceViewModel(app: Application) : AndroidViewModel(app) {
     var zoom by mutableFloatStateOf(1f)
         private set
 
-    private var lastSide = 0
+    /** Set once the location permission prompt has been shown so it is not repeated on tab switches. */
+    var locationPromptShown by mutableStateOf(false)
+
+    private var segmentStartNs = 0L
+    private var autoDirection = 0
+    private val saveMutex = Mutex()
 
     init {
         viewModelScope.launch {
-            cameraManager.torsoX.collect { result ->
-                if (!isRunning) return@collect
-                // In MANUAL mode line-crossing is ignored; segments are saved via the buttons only.
-                if (mode == RaceMode.MANUAL) return@collect
-                if (result == null || !result.hasPose) return@collect
-                val cx = result.centerXNormalized ?: return@collect
+            cameraManager.pose.collect { frame ->
+                if (frame == null) return@collect
+                if (!isRunning || !isSessionRunning || mode != RaceMode.AUTO) return@collect
+                // Frames captured before the current segment started cannot end it.
+                if (frame.timestampNs < segmentStartNs) return@collect
 
-                val side = when {
-                    cx < FINISH_LINE_X - HYSTERESIS -> -1
-                    cx > FINISH_LINE_X + HYSTERESIS -> 1
-                    else -> 0
-                }
-                if (side == 0) return@collect
-                if (lastSide == 0) {
-                    lastSide = side
-                    return@collect
-                }
-                if (side != lastSide) {
-                    lastSide = side
-                    finishSegment(auto = true)
-                }
+                val crossing = crossingDetector.onSample(
+                    FinishLineCrossDetector.Sample(
+                        timestampNs = frame.timestampNs,
+                        x = frame.centerXNormalized ?: Float.NaN,
+                        confidence = frame.confidence,
+                        hasPose = frame.hasPose
+                    )
+                ) ?: return@collect
+
+                // Lock to the direction of the first finish. Walking back over the line to the
+                // start (the opposite direction) must not create a near-zero split.
+                if (autoDirection == 0) autoDirection = crossing.direction
+                if (crossing.direction != autoDirection) return@collect
+
+                finishSegment(auto = true, finishAtNs = crossing.timestampNs)
             }
         }
     }
 
     fun start() {
-        lastSide = 0
+        if (isSessionRunning) return
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        segmentStartNs = nowNs
+        startedAt = nowNs / 1_000_000L
         finalMs = null
         lastRecord = null
         segmentCount = 0
+        autoDirection = 0
+        crossingDetector.reset()
         isSessionRunning = true
-        startedAt = SystemClock.elapsedRealtime()
         isRunning = true
+        error = null
     }
 
-    /** Manually save the current segment and start the next one (session continues). */
+    /**
+     * Save the current segment immediately ("Save & next") and start a fresh one.
+     * The session continues.
+     */
     fun nextRecord() {
-        if (!isRunning) return
-        finishSegment(auto = false)
+        if (!isSessionRunning || !isRunning) return
+        finishSegment(auto = false, finishAtNs = SystemClock.elapsedRealtimeNanos())
+    }
+
+    /**
+     * Ends the session. In MANUAL mode the running segment is saved first. In AUTO mode the
+     * unfinished segment is discarded: auto splits are only created by crossing the line (or by
+     * explicitly pressing Save & next), so stopping right after a finish does not add a bogus
+     * near-zero record.
+     */
+    fun stopAll() {
+        if (!isSessionRunning) return
+        if (isRunning && mode == RaceMode.MANUAL) {
+            finishSegment(
+                auto = false,
+                finishAtNs = SystemClock.elapsedRealtimeNanos(),
+                endSession = true
+            )
+        } else {
+            endSessionWithoutSaving()
+        }
     }
 
     fun selectMode(value: RaceMode) {
+        // The capture rules are locked while a session is running to keep every split comparable.
+        if (isSessionRunning) return
+        if (mode == value) return
         mode = value
-        if (value == RaceMode.MANUAL) {
-            // Reset the crossing tracker so re-entering AUTO mode needs a fresh crossing.
-            lastSide = 0
-        }
+        autoDirection = 0
+        crossingDetector.reset()
     }
 
-    /** Save the final segment (if running) and end the whole session. */
-    fun stopAll() {
-        if (!isSessionRunning) return
-        isSessionRunning = false
-        if (isRunning) {
-            finishSegment(auto = false)
-        }
-    }
-
-    private fun finishSegment(auto: Boolean) {
-        if (!isRunning) return
-        val elapsed = SystemClock.elapsedRealtime() - startedAt
+    private fun endSessionWithoutSaving() {
         isRunning = false
-        finalMs = elapsed
+        isSessionRunning = false
+        segmentStartNs = 0L
+        autoDirection = 0
+        crossingDetector.reset()
+    }
 
+    private fun finishSegment(auto: Boolean, finishAtNs: Long, endSession: Boolean = false) {
+        if (!isRunning) return
         val userId = container.session.value?.id
-            ?: return
+        if (userId == null) {
+            error = "You must be signed in to save a record."
+            endSessionWithoutSaving()
+            return
+        }
+
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        val finishedNs = finishAtNs.coerceIn(segmentStartNs, maxOf(nowNs, segmentStartNs))
+        val elapsedMs = ((finishedNs - segmentStartNs) + 500_000L) / 1_000_000L
+        val recordDistance = distance
+        val recordTimestamp = System.currentTimeMillis()
+        val recordType = if (auto) RecordType.AUTO else RecordType.MANUAL
+        val record = RaceRecord(
+            distanceMeters = recordDistance,
+            timeMs = elapsedMs,
+            timestamp = recordTimestamp,
+            recordType = recordType
+        )
+
+        isRunning = false
+        finalMs = elapsedMs
+        lastRecord = record
+        segmentCount += 1
+
+        if (isSessionRunning && !endSession) {
+            // Start the next segment at the exact finish instant, not after the photo has been
+            // captured. This keeps back-to-back splits continuous while the photo is saved
+            // asynchronously.
+            segmentStartNs = finishedNs
+            startedAt = finishedNs / 1_000_000L
+            crossingDetector.reset()
+            isRunning = true
+        } else {
+            endSessionWithoutSaving()
+        }
+
         viewModelScope.launch {
-            try {
-                // Capture the segment photo (best effort) and the current location, then persist.
-                val photoPath = cameraManager.takePhoto().getOrNull()
-                val location = locationHelper.lastKnownLocation()
-                val type = if (auto) RecordType.AUTO else RecordType.MANUAL
-                val record = RaceRecord(
-                    distanceMeters = distance,
-                    timeMs = elapsed,
-                    timestamp = System.currentTimeMillis(),
-                    photoPath = photoPath,
-                    latitude = location?.first,
-                    longitude = location?.second,
-                    recordType = type
-                )
-                container.raceRepository.save(
-                    userId = userId,
-                    distanceMeters = record.distanceMeters,
-                    timeMs = record.timeMs,
-                    photoPath = record.photoPath,
-                    latitude = record.latitude,
-                    longitude = record.longitude,
-                    recordType = record.recordType
-                )
-                segmentCount += 1
-                lastRecord = record
-                if (isSessionRunning) {
-                    // Session continues: begin the next segment immediately.
-                    startedAt = SystemClock.elapsedRealtime()
-                    lastSide = 0
-                    isRunning = true
+            saveMutex.withLock {
+                try {
+                    // Best-effort finish photo and location; the timing record is still saved
+                    // when either is unavailable.
+                    val photoPath = runCatching {
+                        cameraManager.takePhoto().getOrNull()
+                    }.getOrNull()
+                    val location = runCatching {
+                        locationHelper.lastKnownLocation()
+                    }.getOrNull()
+                    val id = container.raceRepository.save(
+                        userId = userId,
+                        distanceMeters = recordDistance,
+                        timeMs = elapsedMs,
+                        timestamp = recordTimestamp,
+                        photoPath = photoPath,
+                        latitude = location?.first,
+                        longitude = location?.second,
+                        recordType = recordType
+                    )
+                    if (lastRecord?.timestamp == recordTimestamp) {
+                        lastRecord = record.copy(
+                            id = id,
+                            photoPath = photoPath,
+                            latitude = location?.first,
+                            longitude = location?.second
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = "Could not save the record: ${e.message ?: "unknown error"}"
                 }
-            } catch (e: Exception) {
-                error = e.message
-                isSessionRunning = false
             }
         }
     }
@@ -181,33 +260,36 @@ class RaceViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectDistance(meters: Int) {
-        if (meters > 0) distance = meters
+        if (!isSessionRunning && meters > 0) distance = meters
     }
 
     fun setCustomDistance(text: String) {
+        if (isSessionRunning) return
         text.trim().toIntOrNull()?.takeIf { it > 0 }?.let { distance = it }
+    }
+
+    fun reportCameraError(t: Throwable) {
+        error = "Camera could not start: ${t.message ?: "please try reopening the Race tab."}"
     }
 
     fun clearError() {
         error = null
     }
 
-    fun format(ms: Long): String {
-        val total = ms.coerceAtLeast(0L)
-        val minutes = total / 60_000L
-        val seconds = (total % 60_000L) / 1_000L
-        val millis = total % 1_000L
-        return "%02d.%02d.%03d".format(minutes, seconds, millis)
-    }
+    fun format(ms: Long): String = TimeFormat.format(ms)
 
     override fun onCleared() {
         super.onCleared()
-        cameraManager.stop()
+        cameraManager.release()
     }
 
-    private companion object {
+    companion object {
         const val FINISH_LINE_X = 0.5f
-        const val HYSTERESIS = 0.03f
-        const val ZOOM_STEP = 1.25f
+        private const val HYSTERESIS = 0.02f
+        private const val MIN_POSE_CONFIDENCE = 0.4f
+        private const val MAX_FRAME_GAP_NS = 500_000_000L
+        private const val CONFIRM_FRAMES = 2
+        private const val CROSSING_COOLDOWN_NS = 800_000_000L
+        private const val ZOOM_STEP = 1.25f
     }
 }
