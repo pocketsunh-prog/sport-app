@@ -20,9 +20,27 @@ vertical finish line in the centre of the preview.
 
 Run the unit tests for the detection logic with `gradlew.bat :app:testDebugUnitTest`.
 
-## GPS area measure
+## Camera AR area measure (mm / cm)
 
-**Dashboard → Measure Area (GPS loop)** measures the size of a field or any enclosed area without
+**Dashboard → Measure Area (camera · cm/mm)** measures the real-world size of a flat object or
+area without asking for a reference object or any dimensions:
+
+1. Point the camera at a flat surface and move the phone slowly until ARCore detects the surface.
+2. Tap around the boundary (at least 3 corners). A live polygon, edge lengths, size and area are
+   drawn over the camera preview.
+3. Use **Undo** / **Clear** to correct points.
+
+ARCore derives metric scale automatically from camera motion, so results are shown directly in
+**mm / cm / cm² / m²** (for example `12.5 cm`, `1,250.0 cm²`, `2.00 m²`) — never in pixels.
+Polygon area is computed in 3D with the Newell method, so horizontal, vertical and tilted surfaces
+are supported, and the bounding size (two side lengths) is shown for 3+ corners.
+
+This mode requires a device supported by Google Play Services for AR (ARCore). If ARCore is
+missing or unsupported the screen explains the issue and GPS field measurement remains available.
+
+## GPS field area measure (m²)
+
+**Dashboard → Measure Field Area (GPS loop)** measures the size of a field or any enclosed area without
 typing a single distance:
 
 1. Stand at a corner of the boundary and tap **Start measuring**.

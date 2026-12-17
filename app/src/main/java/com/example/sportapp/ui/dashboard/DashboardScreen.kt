@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.SquareFoot
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Person
@@ -45,7 +46,8 @@ fun DashboardScreen(
     onAnalysis: () -> Unit,
     onHistory: () -> Unit,
     onProfile: () -> Unit,
-    onAreaMeasure: () -> Unit
+    onAreaMeasure: () -> Unit,
+    onArAreaMeasure: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -101,7 +103,19 @@ fun DashboardScreen(
         }
         Spacer(Modifier.height(10.dp))
 
-        // GPS area measurement: walk a loop, no dimensions to type.
+        // Camera AR area measurement: real-world scale from ARCore, results in mm/cm.
+        OutlinedButton(
+            onClick = onArAreaMeasure,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Icon(Icons.Default.CameraAlt, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Measure Area (camera · cm/mm)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+
+        // GPS field area: walk a loop, no dimensions to type.
         OutlinedButton(
             onClick = onAreaMeasure,
             modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -109,7 +123,7 @@ fun DashboardScreen(
         ) {
             Icon(Icons.Default.SquareFoot, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Measure Area (GPS loop)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Measure Field Area (GPS loop)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(16.dp))
 

@@ -35,6 +35,7 @@ import androidx.fragment.app.FragmentActivity
 import com.example.sportapp.data.model.User
 import com.example.sportapp.ui.auth.AuthScreen
 import com.example.sportapp.ui.area.AreaMeasureScreen
+import com.example.sportapp.ui.area.ArAreaMeasureScreen
 import com.example.sportapp.ui.charts.ChartScreen
 import com.example.sportapp.ui.dashboard.DashboardScreen
 import com.example.sportapp.ui.history.HistoryScreen
@@ -73,7 +74,7 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun MainScreen(user: User, container: AppContainer) {
     var tab by remember { mutableIntStateOf(0) }
-    BackHandler(enabled = tab == 6) { tab = 0 }
+    BackHandler(enabled = tab == 6 || tab == 7) { tab = 0 }
 
     Scaffold(
         topBar = {
@@ -138,14 +139,16 @@ private fun MainScreen(user: User, container: AppContainer) {
                     onAnalysis = { tab = 3 },
                     onHistory = { tab = 4 },
                     onProfile = { tab = 5 },
-                    onAreaMeasure = { tab = 6 }
+                    onAreaMeasure = { tab = 6 },
+                    onArAreaMeasure = { tab = 7 }
                 )
                 1 -> RaceScreen()
                 2 -> ManualEntryScreen()
                 3 -> ChartScreen()
                 4 -> HistoryScreen()
                 5 -> ProfileScreen()
-                else -> AreaMeasureScreen(onBack = { tab = 0 })
+                6 -> AreaMeasureScreen(onBack = { tab = 0 })
+                else -> ArAreaMeasureScreen(onBack = { tab = 0 })
             }
         }
     }

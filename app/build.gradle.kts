@@ -82,6 +82,9 @@ dependencies {
     implementation("com.google.mlkit:pose-detection:18.0.0-beta4")
     implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta4")
 
+    // ARCore supplies automatic metric scale for camera area measurement (no reference object).
+    implementation("com.google.ar:core:1.45.0")
+
     val room = "2.6.1"
     implementation("androidx.room:room-runtime:$room")
     implementation("androidx.room:room-ktx:$room")
