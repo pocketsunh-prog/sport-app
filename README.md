@@ -20,6 +20,22 @@ vertical finish line in the centre of the preview.
 
 Run the unit tests for the detection logic with `gradlew.bat :app:testDebugUnitTest`.
 
+## GPS area measure
+
+**Dashboard → Measure Area (GPS loop)** measures the size of a field or any enclosed area without
+typing a single distance:
+
+1. Stand at a corner of the boundary and tap **Start measuring**.
+2. Walk or run once around the boundary. A live path is drawn and the enclosed area and perimeter
+   update automatically after every accepted GPS fix.
+3. Return to the green start marker (the screen confirms when the loop is closed) and tap **Finish**.
+
+The area is computed with the shoelace formula on GPS points projected to a local metre grid.
+Fixes with poor accuracy (> 20 m), tiny movements (< 2 m), stale fixes and impossible GPS jumps are
+filtered out so they do not distort the result. Pausing, switching tabs or backgrounding the app
+stops GPS updates; the measurement can be resumed later. Results show m², or hectares for large
+areas, together with the perimeter, distance walked and current GPS accuracy.
+
 ## Prerequisites
 
 - JDK 17+
